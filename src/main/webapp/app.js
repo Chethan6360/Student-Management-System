@@ -1,0 +1,14 @@
+const h=React.createElement, fields=[["name", "Name"], ["email", "Email"], ["course", "Course"], ["marks", "Marks"], ["attendance", "Attendance %"]];
+const blank=()=>Object.fromEntries(fields.map(([k])=>[k,'']));
+function App(){
+ const [rows,setRows]=React.useState([]),[form,setForm]=React.useState(blank),[id,setId]=React.useState(null),[search,setSearch]=React.useState(''),[message,setMessage]=React.useState('');
+ async function api(method='GET',recordId=null,body=null){const res=await fetch('api/records'+(recordId===null?'':'?id='+recordId),{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||'Request failed');return data;}
+ async function load(){try{setRows(await api());}catch(e){setMessage(e.message);}}
+ React.useEffect(()=>{load();},[]);
+ function reset(){setForm(blank());setId(null);}
+ async function save(e){e.preventDefault();try{await api(id===null?'POST':'PUT',id,form);reset();setMessage('Saved successfully');await load();}catch(e){setMessage(e.message);}}
+ async function remove(r){if(!confirm('Delete this record?'))return;try{await api('DELETE',r.id);if(id===r.id)reset();setMessage('Deleted');await load();}catch(e){setMessage(e.message);}}
+ const filtered=rows.filter(r=>fields.some(([k])=>String(r[k]).toLowerCase().includes(search.toLowerCase())));
+ return h('main',null,h('header',null,h('h1',null,'Student Management'),h('p',null,rows.length+' total records')),h('section',null,h('h2',null,id===null?'Add record':'Edit record'),h('form',{onSubmit:save},...fields.map(([k,label])=>h('label',{key:k},label,h('input',{value:form[k],onChange:e=>setForm({...form,[k]:e.target.value}),required:!['borrower','dueDate'].includes(k),maxLength:255,type:k==='dueDate'?'date':k==='email'?'email':['marks','attendance'].includes(k)?'number':'text',...(['marks','attendance'].includes(k)?{min:0,max:100,step:'any'}:{})}))),h('div',null,h('button',{type:'submit'},'Save'),h('button',{type:'button',onClick:reset},'Clear'))),h('p',{role:'status'},message)),h('section',null,h('h2',null,'Records'),h('input',{placeholder:'Search records',value:search,onChange:e=>setSearch(e.target.value)}),h('div',{className:'scroll'},h('table',null,h('thead',null,h('tr',null,...fields.map(([k,l])=>h('th',{key:k},l)),h('th',null,'Status / grade'),h('th',null,'Actions'))),h('tbody',null,...filtered.map(r=>h('tr',{key:r.id},...fields.map(([k])=>h('td',{key:k},r[k])),h('td',null,Number(r.marks)>=90?"A":Number(r.marks)>=75?"B":Number(r.marks)>=50?"C":"D"),h('td',null,h('button',{onClick:()=>{setId(r.id);setForm(Object.fromEntries(fields.map(([k])=>[k,r[k]])));}},'Edit'),h('button',{onClick:()=>remove(r)},'Delete')))))))));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
